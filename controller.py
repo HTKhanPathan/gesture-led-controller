@@ -1,50 +1,30 @@
-import pyfirmata
+"""Hardware side: turns a finger count into LEDs on an Arduino Uno."""
 
-comport = ''
+import pyfirmata2
 
-board = pyfirmata.Arduino(comport)
+LED_PINS = [8, 9, 10, 11, 12]
 
-led_1 = board.get_pin('d:8:o')
-led_2 = board.get_pin('d:9:o')
-led_3 = board.get_pin('d:10:o')
-led_4 = board.get_pin('d:11:o')
-led_5 = board.get_pin('d:12:o')
 
-def led(fingerUp):
-    if fingerUp == [0,0,0,0,0]:
-        led_1.write(0)
-        led_2.write(0)
-        led_3.write(0)
-        led_4.write(0)
-        led_5.write(0)
-    elif fingerUp == [0,1,0,0,0]:
-        led_1.write(1)
-        led_2.write(0)
-        led_3.write(0)
-        led_4.write(0)
-        led_5.write(0)
-    elif fingerUp == [0,1,1,0,0]:
-        led_1.write(1)
-        led_2.write(1)
-        led_3.write(0)
-        led_4.write(0)
-        led_5.write(0)
-    elif fingerUp == [0,1,1,1,0]:
-        led_1.write(1)
-        led_2.write(1)
-        led_3.write(1)
-        led_4.write(0)
-        led_5.write(0)
-    elif fingerUp == [0,1,1,1,1]:
-        led_1.write(1)
-        led_2.write(1)
-        led_3.write(1)
-        led_4.write(1)
-        led_5.write(0)
-    elif fingerUp == [1,1,1,1,1]:
-        led_1.write(1)
-        led_2.write(1)
-        led_3.write(1)
-        led_4.write(1)
-        led_5.write(1)
-        
+def led_states(count):
+    """Return one True/False per LED, e.g. 2 -> [True, True, False, False, False]."""
+    return [i < count for i in range(len(LED_PINS))]
+
+
+class LedController:
+    def __init__(self, port=None):
+        # With no port given, look for a connected Arduino automatically.
+        self.board = pyfirmata2.Arduino(port or pyfirmata2.Arduino.AUTODETECT)
+        self.leds = [self.board.get_pin(f"d:{pin}:o") for pin in LED_PINS]
+        self.last_count = None
+
+    def show(self, count):
+        # Only talk to the board when the count changes.
+        if count == self.last_count:
+            return
+        for led, is_on in zip(self.leds, led_states(count)):
+            led.write(is_on)
+        self.last_count = count
+
+    def close(self):
+        self.show(0)
+        self.board.exit()
